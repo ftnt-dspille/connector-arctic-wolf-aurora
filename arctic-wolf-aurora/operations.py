@@ -11,6 +11,7 @@ import hmac
 import json
 import time
 import uuid
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 import requests
@@ -306,6 +307,24 @@ def _flatten_group(alert, group):
     }
     for key, value in flat.items():
         alert.setdefault(key, value)
+    # FortiSOAR datetime fields take epoch seconds, not an ISO string: give the playbook one to map.
+    epoch = _iso_to_epoch(alert.get("detectionTime"))
+    if epoch is not None:
+        alert.setdefault("detection_epoch", epoch)
+
+
+def _iso_to_epoch(value):
+    """ISO 8601 ('2026-12-18T02:17:13Z') to epoch seconds; None when absent or unparseable."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return int(parsed.timestamp())
 
 
 def fetch_alerts_since(config, params):

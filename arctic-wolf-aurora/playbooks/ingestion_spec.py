@@ -34,7 +34,7 @@ INFO = ROOT / "info.json"
 
 CONNECTOR = "arctic-wolf-aurora"
 LABEL = "Arctic Wolf Aurora"
-INGESTION_COLLECTION_NAME = "Sample - Arctic Wolf Aurora Ingestion - 1.0.0"
+INGESTION_COLLECTION_NAME = "Sample - Arctic Wolf Aurora Ingestion - 1.0.2"
 
 # Aurora alert group priority (documented values) -> FortiSOAR Severity.
 SEVERITY_MAP = {
@@ -82,7 +82,7 @@ EXTRA_FIELDS = {
     "hostName": "{{ (vars.item.device | default({}, true)).hostname | default('', true) }}",
     "hostIP": ("{{ ((vars.item.device | default({}, true)).networkInterfaces | default([], true) "
                "| map(attribute='ipAddress') | list | first) | default('', true) }}"),
-    "alertDetectionDate": "{{ vars.item.detectionTime | default('', true) }}",
+    "alertDetectionDate": "{{ vars.item.detection_epoch | default('', true) }}",
 }
 
 FETCH_DESCRIPTION = (

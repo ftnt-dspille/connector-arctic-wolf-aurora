@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 (2026-12-18)
+
+- Same code as 1.0.1: re-release so a tenant that already held a half-registered 1.0.1 agent install gets a clean one.
+
+## 1.0.1 (2026-12-18)
+
+- Ingestion no longer fails on alert creation: the detection time is mapped from a new `detection_epoch` field (epoch seconds), because FortiSOAR datetime fields reject ISO strings.
+
 ## 1.0.0 (2026-12-17)
 
 - Initial release.

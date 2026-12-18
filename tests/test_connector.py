@@ -341,3 +341,16 @@ def test_custom_url_region_requires_a_valid_server_url(ops):
 def test_unknown_region_is_refused(ops):
     with pytest.raises(ConnectorError):
         ops._base_url(dict(CONFIG, region="Mars"))
+
+
+def test_flatten_group_adds_detection_epoch(ops):
+    alert = {"detectionTime": "2026-12-18T02:17:13Z"}
+    ops._flatten_group(alert, {"description": "x", "priority": "High"})
+    assert alert["detection_epoch"] == 1797560233
+
+
+def test_flatten_group_omits_epoch_for_missing_or_bad_time(ops):
+    for bad in (None, "", "not a time"):
+        alert = {"detectionTime": bad}
+        ops._flatten_group(alert, {})
+        assert "detection_epoch" not in alert
