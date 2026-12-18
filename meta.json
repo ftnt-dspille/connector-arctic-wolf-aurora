@@ -1,0 +1,8 @@
+{
+  "title": "Arctic Wolf Aurora Endpoint Defense",
+  "summary": "Ingest Aurora alerts as FortiSOAR alerts on a schedule; set a detection's status or comment from a FortiSOAR case.",
+  "use_cases": [
+    "ingestion",
+    "case-management"
+  ]
+}

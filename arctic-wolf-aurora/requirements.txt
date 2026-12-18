@@ -1,0 +1,1 @@
+# requests is already shipped by FortiSOAR; stdlib-only JWT auth means nothing else is required.

@@ -1,0 +1,883 @@
+{
+  "name": "arctic-wolf-aurora",
+  "label": "Arctic Wolf Aurora Endpoint Defense",
+  "description": "Reads alerts, detections and devices from the Arctic Wolf Aurora Endpoint Defense API (the former Cylance Protect/Optics API) and lets a playbook close or annotate a detection. Supports scheduled ingestion of Aurora alerts into FortiSOAR via the fetch_alerts_since operation.",
+  "publisher": "Dylan Spille",
+  "cs_approved": false,
+  "cs_compatible": true,
+  "version": "1.0.0",
+  "category": "Endpoint Security",
+  "icon_small_name": "small_icon.png",
+  "icon_large_name": "large_icon.png",
+  "vendor_version": "Aurora Endpoint Defense API",
+  "help_online": "https://docs.arcticwolf.com/en/developer-and-oem/aurora-endpoint-defense-api",
+  "tags": [
+    "Arctic Wolf",
+    "Aurora",
+    "Endpoint",
+    "EDR",
+    "Alerts",
+    "Detections"
+  ],
+  "configuration": {
+    "fields": [
+      {
+        "title": "Region",
+        "name": "region",
+        "type": "select",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "value": "North America",
+        "options": [
+          "North America",
+          "Europe-Central",
+          "Asia-Pacific North",
+          "Asia-Pacific Southeast",
+          "South America",
+          "US Gov"
+        ],
+        "description": "Aurora service region. Each region maps to a fixed base URL: North America (protectapi.cylance.com), Europe-Central (protectapi-euc1.cylance.com), Asia-Pacific North (protectapi-apne1.cylance.com), Asia-Pacific Southeast (protectapi-au.cylance.com), South America (protectapi-sae1.cylance.com) and US Gov (protectapi.us.cylance.com).",
+        "tooltip": "Service region of your Aurora tenant."
+      },
+      {
+        "title": "Application ID",
+        "name": "application_id",
+        "type": "text",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "description": "Application ID of the Aurora API application, used as the 'sub' claim of the HS256 JWT sent to the token endpoint.",
+        "tooltip": "Application ID from your Aurora API credentials."
+      },
+      {
+        "title": "Application Secret",
+        "name": "application_secret",
+        "type": "password",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "description": "Application secret of the Aurora API application. Used only to sign the HS256 JWT locally; it is never sent to the API.",
+        "tooltip": "Application secret from your Aurora API credentials."
+      },
+      {
+        "title": "Tenant ID",
+        "name": "tenant_id",
+        "type": "text",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "description": "Tenant ID of your Aurora environment, used as the 'tid' claim of the HS256 JWT sent to the token endpoint.",
+        "tooltip": "Tenant ID of your Aurora environment."
+      },
+      {
+        "title": "Verify SSL",
+        "name": "verify_ssl",
+        "type": "checkbox",
+        "required": false,
+        "editable": true,
+        "visible": true,
+        "value": true,
+        "description": "Verify the TLS certificate of the Aurora service. Leave enabled unless you are testing against a lab endpoint with a self-signed certificate.",
+        "tooltip": "Verify TLS certificates."
+      }
+    ]
+  },
+  "operations": [
+    {
+      "operation": "list_alert_groups",
+      "title": "List Alert Groups",
+      "description": "List alert groups from Aurora, newest first by default. Supports cursor pagination and filtering by time range, status, priority, product and device. Requires the alert:list scope.",
+      "category": "investigation",
+      "annotation": "list_alert_groups",
+      "enabled": true,
+      "output_schema": {
+        "count": "",
+        "elements": [
+          {
+            "alertGroupId": "",
+            "alertCount": "",
+            "alertType": "",
+            "description": {
+              "displayValue": ""
+            },
+            "descriptionDetails": {
+              "displayValue": ""
+            },
+            "deviceCount": "",
+            "userCount": "",
+            "zoneCount": "",
+            "firstDetectionTime": "",
+            "lastDetectionTime": "",
+            "priority": "",
+            "product": "",
+            "statuses": [],
+            "assigneeIds": [],
+            "labels": [],
+            "classifications": [],
+            "configuredResponses": [],
+            "summary": {
+              "artifacts": [],
+              "events": []
+            },
+            "tenantId": "",
+            "trigger": {
+              "detectionRule": {
+                "id": "",
+                "name": "",
+                "type": "",
+                "version": ""
+              }
+            }
+          }
+        ],
+        "hasNext": "",
+        "nextCursor": ""
+      },
+      "parameters": [
+        {
+          "title": "Cursor",
+          "name": "cursor",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Pagination cursor from a previous response (nextCursor). Omit for the first page.",
+          "tooltip": "Cursor for the next page of results."
+        },
+        {
+          "title": "Max Results",
+          "name": "max",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 100,
+          "description": "Maximum number of alert groups to return per page (1-1000, default 100).",
+          "tooltip": "Page size, 1-1000."
+        },
+        {
+          "title": "Start",
+          "name": "start",
+          "type": "datetime",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Only return groups whose detection time is at or after this ISO 8601 timestamp. Used as the incremental watermark for scheduled ingestion.",
+          "tooltip": "Lower bound on detection time (ISO 8601)."
+        },
+        {
+          "title": "End",
+          "name": "end",
+          "type": "datetime",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Only return groups whose detection time is at or before this ISO 8601 timestamp.",
+          "tooltip": "Upper bound on detection time (ISO 8601)."
+        },
+        {
+          "title": "Status",
+          "name": "status",
+          "type": "select",
+          "options": [
+            "new",
+            "in progress",
+            "review required",
+            "blocked",
+            "closed"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by alert group status.",
+          "tooltip": "Alert group status filter."
+        },
+        {
+          "title": "Priority",
+          "name": "priority",
+          "type": "select",
+          "options": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "informational"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by alert group priority.",
+          "tooltip": "Alert group priority filter."
+        },
+        {
+          "title": "Product",
+          "name": "product",
+          "type": "select",
+          "options": [
+            "edr",
+            "epp",
+            "atp"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by the Aurora product that produced the alert.",
+          "tooltip": "Product filter (edr, epp, atp)."
+        },
+        {
+          "title": "Device",
+          "name": "device",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by device identifier.",
+          "tooltip": "Device filter."
+        },
+        {
+          "title": "Sort",
+          "name": "sort",
+          "type": "select",
+          "options": [
+            "alertCount",
+            "-alertCount",
+            "description",
+            "-description",
+            "deviceCount",
+            "-deviceCount",
+            "detectionTime",
+            "-detectionTime",
+            "priority",
+            "-priority",
+            "tenantId",
+            "-tenantId",
+            "userCount",
+            "-userCount",
+            "zoneCount",
+            "-zoneCount"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Sort field. Prefix with '-' for descending order.",
+          "tooltip": "Sort field, '-' prefix for descending."
+        }
+      ]
+    },
+    {
+      "operation": "list_alerts_in_group",
+      "title": "List Alerts in Group",
+      "description": "List the alerts inside one alert group, with cursor pagination and optional detail expansion. Requires the alert:list scope.",
+      "category": "investigation",
+      "annotation": "list_alerts_in_group",
+      "enabled": true,
+      "output_schema": {
+        "count": "",
+        "elements": [
+          {
+            "alertId": "",
+            "alertGroupId": "",
+            "detectionTime": "",
+            "processedTime": "",
+            "status": "",
+            "device": {
+              "deviceId": "",
+              "hostname": "",
+              "displayValue": "",
+              "loggedOnUsers": [],
+              "networkInterfaces": []
+            },
+            "user": {
+              "userId": "",
+              "username": "",
+              "emailAddress": ""
+            },
+            "zones": [],
+            "profile": {},
+            "detector": {},
+            "actions": [],
+            "artifacts": [],
+            "events": [],
+            "correlations": [],
+            "attackGraphSummary": {},
+            "labels": [],
+            "assigneeId": "",
+            "tenantId": ""
+          }
+        ],
+        "hasNext": "",
+        "nextCursor": ""
+      },
+      "parameters": [
+        {
+          "title": "Alert Group ID",
+          "name": "alert_group_id",
+          "type": "select",
+          "apiOperation": "list_alert_groups",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "The alert group whose alerts to list. The dropdown is populated from the list_alert_groups operation.",
+          "tooltip": "Alert group to expand."
+        },
+        {
+          "title": "Cursor",
+          "name": "cursor",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Pagination cursor from a previous response (nextCursor). Omit for the first page.",
+          "tooltip": "Cursor for the next page of results."
+        },
+        {
+          "title": "Max Results",
+          "name": "max",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 100,
+          "description": "Maximum number of alerts to return per page (1-1000, default 100).",
+          "tooltip": "Page size, 1-1000."
+        },
+        {
+          "title": "Start",
+          "name": "start",
+          "type": "datetime",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Only return alerts with detection time at or after this ISO 8601 timestamp.",
+          "tooltip": "Lower bound on detection time (ISO 8601)."
+        },
+        {
+          "title": "End",
+          "name": "end",
+          "type": "datetime",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Only return alerts with detection time at or before this ISO 8601 timestamp.",
+          "tooltip": "Upper bound on detection time (ISO 8601)."
+        },
+        {
+          "title": "Status",
+          "name": "status",
+          "type": "select",
+          "options": [
+            "new",
+            "in progress",
+            "review required",
+            "blocked",
+            "closed"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter alerts by status.",
+          "tooltip": "Alert status filter."
+        },
+        {
+          "title": "Device",
+          "name": "device",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by device identifier.",
+          "tooltip": "Device filter."
+        },
+        {
+          "title": "Include Details",
+          "name": "includeDetails",
+          "type": "checkbox",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": false,
+          "description": "Ask Aurora to include full alert details in each element.",
+          "tooltip": "Expand alert details in the response."
+        },
+        {
+          "title": "Sort",
+          "name": "sort",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Sort field. Prefix with '-' for descending order. The documented sort fields for this endpoint are not enumerated in the vendor docs; verify against your tenant.",
+          "tooltip": "Sort field, '-' prefix for descending."
+        }
+      ]
+    },
+    {
+      "operation": "get_alert",
+      "title": "Get Alert",
+      "description": "Fetch a single alert by ID. Requires the alert:read scope.",
+      "category": "investigation",
+      "annotation": "get_alert",
+      "enabled": true,
+      "output_schema": {
+        "alertId": "",
+        "alertGroupId": "",
+        "detectionTime": "",
+        "processedTime": "",
+        "status": "",
+        "device": {
+          "deviceId": "",
+          "hostname": "",
+          "displayValue": "",
+          "loggedOnUsers": [],
+          "networkInterfaces": []
+        },
+        "user": {
+          "userId": "",
+          "username": "",
+          "emailAddress": ""
+        },
+        "zones": [],
+        "profile": {},
+        "detector": {},
+        "actions": [],
+        "artifacts": [],
+        "events": [],
+        "correlations": [],
+        "attackGraphSummary": {},
+        "labels": [],
+        "assigneeId": "",
+        "tenantId": ""
+      },
+      "parameters": [
+        {
+          "title": "Alert ID",
+          "name": "alert_id",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "The alertId of the alert to fetch.",
+          "tooltip": "Alert to fetch."
+        }
+      ]
+    },
+    {
+      "operation": "list_detections",
+      "title": "List Detections",
+      "description": "List detections from Aurora with page/page_size pagination and filtering by time range, severity, status, device, detection type and event number. Requires the opticsdetect:list scope.",
+      "category": "investigation",
+      "annotation": "list_detections",
+      "enabled": true,
+      "output_schema": {
+        "page_number": "",
+        "page_size": "",
+        "total_number_of_items": "",
+        "total_pages": "",
+        "detections": [
+          {
+            "Id": "",
+            "CylanceId": "",
+            "PhoneticId": "",
+            "DetectionDescription": "",
+            "Severity": "",
+            "Status": "",
+            "Device": "",
+            "OccurrenceTime": "",
+            "ReceivedTime": ""
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "title": "Page",
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 1,
+          "description": "Page number to return (default 1).",
+          "tooltip": "Page number, default 1."
+        },
+        {
+          "title": "Page Size",
+          "name": "page_size",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 20,
+          "description": "Number of detections per page (default 20).",
+          "tooltip": "Page size, default 20."
+        },
+        {
+          "title": "Start",
+          "name": "start",
+          "type": "datetime",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Only return detections at or after this ISO 8601 timestamp. Use with sort=-ReceivedTime for incremental pulls.",
+          "tooltip": "Lower bound on detection time (ISO 8601)."
+        },
+        {
+          "title": "End",
+          "name": "end",
+          "type": "datetime",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Only return detections at or before this ISO 8601 timestamp.",
+          "tooltip": "Upper bound on detection time (ISO 8601)."
+        },
+        {
+          "title": "Severity",
+          "name": "severity",
+          "type": "select",
+          "options": [
+            "informational",
+            "low",
+            "medium",
+            "high"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by detection severity.",
+          "tooltip": "Detection severity filter."
+        },
+        {
+          "title": "Status",
+          "name": "status",
+          "type": "select",
+          "options": [
+            "new",
+            "in progress",
+            "follow up",
+            "reviewed",
+            "done",
+            "false positive"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by detection status.",
+          "tooltip": "Detection status filter."
+        },
+        {
+          "title": "Device",
+          "name": "device",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by device identifier.",
+          "tooltip": "Device filter."
+        },
+        {
+          "title": "Detection Type",
+          "name": "detection_type",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by detection type. Values are not enumerated in the vendor docs; verify against your tenant.",
+          "tooltip": "Detection type filter."
+        },
+        {
+          "title": "Event Number",
+          "name": "event_number",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Filter by event number.",
+          "tooltip": "Event number filter."
+        },
+        {
+          "title": "Sort",
+          "name": "sort",
+          "type": "select",
+          "options": [
+            "Severity",
+            "-Severity",
+            "OccurrenceTime",
+            "-OccurrenceTime",
+            "Status",
+            "-Status",
+            "Device",
+            "-Device",
+            "PhoneticId",
+            "-PhoneticId",
+            "Description",
+            "-Description",
+            "ReceivedTime",
+            "-ReceivedTime"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Sort field. Prefix with '-' for descending order. Use -ReceivedTime for incremental pulls.",
+          "tooltip": "Sort field, '-' prefix for descending."
+        }
+      ]
+    },
+    {
+      "operation": "get_detection",
+      "title": "Get Detection",
+      "description": "Fetch the full detail record of one detection, including rule, detector, artifacts and responses. Requires the opticsdetect:read scope.",
+      "category": "investigation",
+      "annotation": "get_detection",
+      "enabled": true,
+      "output_schema": {
+        "Id": "",
+        "Name": "",
+        "PhoneticId": "",
+        "Severity": "",
+        "Status": "",
+        "Comment": "",
+        "OccurrenceTime": "",
+        "ReceivedTime": "",
+        "ActivationTime": "",
+        "Device": {
+          "CylanceId": "",
+          "Name": ""
+        },
+        "DetectionRule": {
+          "Id": "",
+          "Name": "",
+          "Category": "",
+          "Description": "",
+          "Version": ""
+        },
+        "Detector": {
+          "Name": "",
+          "Version": ""
+        },
+        "Product": {
+          "Name": "",
+          "Version": ""
+        },
+        "Context": {},
+        "Trace": {},
+        "InvolvedArtifacts": [],
+        "AssociatedArtifacts": [],
+        "ArtifactsOfInterest": [],
+        "Responses": [],
+        "AppliedExceptions": [],
+        "TenantId": "",
+        "ZoneIds": [],
+        "ObjectType": "",
+        "SchemaVersion": ""
+      },
+      "parameters": [
+        {
+          "title": "Detection ID",
+          "name": "detection_id",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "The detection_id of the detection to fetch.",
+          "tooltip": "Detection to fetch."
+        }
+      ]
+    },
+    {
+      "operation": "update_detection",
+      "title": "Update Detection",
+      "description": "Set either the status or a comment on a detection (exactly one is required; sending both returns HTTP 400 from Aurora). Use this to close a detection from a FortiSOAR case. Requires the opticsdetect:update scope.",
+      "category": "action",
+      "annotation": "update_detection",
+      "enabled": true,
+      "output_schema": {
+        "raw": ""
+      },
+      "parameters": [
+        {
+          "title": "Detection ID",
+          "name": "detection_id",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "The detection_id of the detection to update.",
+          "tooltip": "Detection to update."
+        },
+        {
+          "title": "Status",
+          "name": "status",
+          "type": "select",
+          "options": [
+            "Done",
+            "False Positive",
+            "Follow Up",
+            "In Progress",
+            "New",
+            "Reviewed"
+          ],
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "New status for the detection. Provide exactly one of status or comment.",
+          "tooltip": "New detection status."
+        },
+        {
+          "title": "Comment",
+          "name": "comment",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "description": "Comment to set on the detection. Provide exactly one of status or comment.",
+          "tooltip": "Comment to set on the detection."
+        }
+      ]
+    },
+    {
+      "operation": "delete_detection",
+      "title": "Delete Detection",
+      "description": "Soft delete a detection. This is NOT a permanent purge: Aurora marks the detection as deleted. Requires the opticsdetect:delete scope. Set confirm=true to proceed.",
+      "category": "action",
+      "annotation": "delete_detection",
+      "enabled": true,
+      "output_schema": {
+        "raw": ""
+      },
+      "parameters": [
+        {
+          "title": "Detection ID",
+          "name": "detection_id",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "The detection_id of the detection to soft delete.",
+          "tooltip": "Detection to soft delete."
+        },
+        {
+          "title": "Confirm Soft Delete",
+          "name": "confirm",
+          "type": "checkbox",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "value": false,
+          "description": "Must be true to soft delete the detection. Soft delete marks the detection as deleted in Aurora; it does not purge the record.",
+          "tooltip": "Set true to confirm the soft delete."
+        }
+      ]
+    },
+    {
+      "operation": "get_device",
+      "title": "Get Device",
+      "description": "Fetch a device record by ID, for enrichment of alerts and detections with host context. Requires the device:list scope.",
+      "category": "investigation",
+      "annotation": "get_device",
+      "enabled": true,
+      "output_schema": {
+        "id": "",
+        "name": "",
+        "host_name": "",
+        "ip_addresses": [],
+        "mac_addresses": [],
+        "os_type": "",
+        "os_version": "",
+        "last_logged_in_user": "",
+        "policy": {},
+        "products": [],
+        "dlcm_status": "",
+        "date_first_registered": "",
+        "date_last_modified": "",
+        "date_offline": "",
+        "is_safe": "",
+        "background_detection": ""
+      },
+      "parameters": [
+        {
+          "title": "Device ID",
+          "name": "device_id",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "The device id of the device to fetch.",
+          "tooltip": "Device to fetch."
+        }
+      ]
+    },
+    {
+      "operation": "fetch_alerts_since",
+      "title": "Fetch Alerts Since",
+      "description": "Scheduled-ingestion operation: given a start time (last watermark), walk cursor pagination through alert groups and their alerts and return everything detected since then. Use page_cap to bound the number of paginated requests per run.",
+      "category": "investigation",
+      "annotation": "fetch_alerts_since",
+      "enabled": true,
+      "output_schema": {
+        "alerts": [
+          {
+            "alertId": "",
+            "alertGroupId": "",
+            "detectionTime": "",
+            "processedTime": "",
+            "status": "",
+            "device": {
+              "deviceId": "",
+              "hostname": "",
+              "displayValue": "",
+              "loggedOnUsers": [],
+              "networkInterfaces": []
+            },
+            "user": {
+              "userId": "",
+              "username": "",
+              "emailAddress": ""
+            },
+            "zones": [],
+            "labels": [],
+            "assigneeId": "",
+            "tenantId": ""
+          }
+        ],
+        "count": "",
+        "alert_groups_scanned": "",
+        "pages_used": "",
+        "truncated": ""
+      },
+      "parameters": [
+        {
+          "title": "Start",
+          "name": "start",
+          "type": "datetime",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "description": "Only return alerts detected at or after this ISO 8601 timestamp. Pass the last successful pull watermark.",
+          "tooltip": "Incremental watermark (ISO 8601)."
+        },
+        {
+          "title": "Page Cap",
+          "name": "page_cap",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 50,
+          "description": "Maximum total number of paginated API requests (group list pages plus per-group alert pages) per run. Bounds runtime and API quota; truncated=true in the output means the cap was hit and more alerts remain.",
+          "tooltip": "Max paginated requests per run."
+        }
+      ]
+    }
+  ],
+  "ingestion_supported": true,
+  "ingestion_modes": [
+    "scheduled"
+  ],
+  "ingestion_preferences": {
+    "modules": [
+      "alerts"
+    ],
+    "launch_name": "Configure Aurora Alert Ingestion"
+  }
+}
