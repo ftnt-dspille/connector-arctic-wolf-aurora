@@ -258,9 +258,34 @@ def test_fetch_alerts_since_page_cap(ops, fake_http):
                                       "elements": [{"alertGroupId": "g"}]})
         fake_http.queue_request(200, {"count": 1, "hasNext": False,
                                       "elements": [{"alertId": "a"}]})
-    result = ops.fetch_alerts_since(CONFIG, {"start": "2026-11-24T00:00:00Z", "page_cap": 2})
+    with pytest.raises(ConnectorError) as err:
+        ops.fetch_alerts_since(CONFIG, {"start": "2026-11-24T00:00:00Z", "page_cap": 2})
+    assert "Nothing was marked as pulled" in str(err.value)
+
+
+def test_fetch_alerts_since_page_cap_allow_partial(ops, fake_http):
+    fake_http.queue_token()
+    for _ in range(3):
+        fake_http.queue_request(200, {"count": 1, "hasNext": True, "nextCursor": "c",
+                                      "elements": [{"alertGroupId": "g"}]})
+        fake_http.queue_request(200, {"count": 1, "hasNext": False,
+                                      "elements": [{"alertId": "a"}]})
+    result = ops.fetch_alerts_since(CONFIG, {"start": "2026-11-24T00:00:00Z", "page_cap": 2,
+                                             "allow_partial": True})
     assert result["truncated"] is True
-    assert result["pages_used"] == 2
+
+
+def test_update_detection_normalizes_status_case(ops, fake_http):
+    fake_http.queue_token()
+    fake_http.queue_request(200, {})
+    ops.update_detection(CONFIG, {"detection_id": "d1", "status": "false positive"})
+    assert fake_http.requests[0]["json"][0]["field_to_update"] == {"status": "False Positive"}
+
+
+def test_update_detection_rejects_unknown_status(ops, fake_http):
+    with pytest.raises(ConnectorError) as err:
+        ops.update_detection(CONFIG, {"detection_id": "d1", "status": "closed"})
+    assert "Follow Up" in str(err.value)
 
 
 def test_fetch_alerts_since_bad_page_cap(ops, fake_http):

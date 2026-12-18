@@ -826,7 +826,7 @@
     {
       "operation": "fetch_alerts_since",
       "title": "Fetch Alerts Since",
-      "description": "Scheduled-ingestion operation: given a start time (last watermark), walk cursor pagination through alert groups and their alerts and return everything detected since then. Use page_cap to bound the number of paginated requests per run.",
+      "description": "Scheduled-ingestion operation: given a start time (last watermark), walk cursor pagination through alert groups and their alerts and return everything detected since then. Use page_cap to bound the number of paginated requests per run. If the window needs more pages than page_cap the operation fails (nothing is marked as pulled) unless allow_partial is set.",
       "category": "investigation",
       "annotation": "fetch_alerts_since",
       "enabled": true,
@@ -882,6 +882,17 @@
           "value": 50,
           "description": "Maximum total number of paginated API requests (group list pages plus per-group alert pages) per run. Bounds runtime and API quota; truncated=true in the output means the cap was hit and more alerts remain.",
           "tooltip": "Max paginated requests per run."
+        },
+        {
+          "title": "Allow Partial Result",
+          "name": "allow_partial",
+          "type": "checkbox",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": false,
+          "tooltip": "Return what was read when the page cap is hit instead of failing.",
+          "description": "By default the operation fails when the window needs more pages than Page Cap, so an ingestion run never marks a partly read window as pulled. Tick this only for manual use."
         }
       ]
     }

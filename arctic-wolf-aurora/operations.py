@@ -259,6 +259,11 @@ def update_detection(config, params):
     comment = str(comment).strip() if comment is not None else ""
     if bool(status) == bool(comment):
         raise ConnectorError("Provide exactly one of status or comment (both or neither were given)")
+    if status:
+        canonical = {v.lower(): v for v in STATUS_DETECTION_UPDATE}.get(status.lower())
+        if canonical is None:
+            raise ConnectorError("status must be one of: {0}".format(", ".join(STATUS_DETECTION_UPDATE)))
+        status = canonical
     field = {"status": status} if status else {"comment": comment}
     body = [{"detection_id": detection_id, "field_to_update": field}]
     return _request(config, "POST", ["detections", "v2", "update"], body=body)
@@ -359,6 +364,12 @@ def fetch_alerts_since(config, params):
         else:
             break
 
+    if truncated and not _bool_param(params.get("allow_partial", False)):
+        # A partial window must not look like a finished one: the ingestion watermark would move past
+        # alerts in groups that were never read. Failing keeps the watermark, so the next run retries.
+        raise ConnectorError(
+            "Aurora returned more pages than page_cap ({0}) allows for this window; {1} alerts were read. "
+            "Raise page_cap or shorten the window. Nothing was marked as pulled.".format(page_cap, len(alerts)))
     return {"alerts": alerts, "count": len(alerts),
             "alert_groups_scanned": groups_scanned,
             "pages_used": pages_used,
