@@ -300,3 +300,19 @@ def test_fetch_alerts_since_flattens_group_fields(ops, fake_http):
     assert first["alert_product"] == "edr"
     assert first["alert_type"] == "behavioral"
     assert second["alert_title"] == "kept"  # an existing key is never replaced
+
+
+def test_custom_url_region_uses_server_url(ops):
+    config = dict(CONFIG, region="Custom URL", server_url="https://aurora-proxy.example.com/")
+    assert ops._base_url(config) == "https://aurora-proxy.example.com"
+
+
+def test_custom_url_region_requires_a_valid_server_url(ops):
+    for bad in ("", "ftp://x", "aurora-proxy.example.com"):
+        with pytest.raises(ConnectorError):
+            ops._base_url(dict(CONFIG, region="Custom URL", server_url=bad))
+
+
+def test_unknown_region_is_refused(ops):
+    with pytest.raises(ConnectorError):
+        ops._base_url(dict(CONFIG, region="Mars"))

@@ -35,6 +35,7 @@ REGIONS = {
 }
 
 DEFAULT_REGION = "North America"
+CUSTOM_REGION = "Custom URL"
 
 STATUS_ALERT_GROUP = ["new", "in progress", "review required", "blocked", "closed"]
 PRIORITY_ALERT_GROUP = ["critical", "high", "medium", "low", "informational"]
@@ -57,14 +58,15 @@ def _b64url(raw):
 
 def _base_url(config):
     region = str(config.get("region") or DEFAULT_REGION).strip()
+    if region == CUSTOM_REGION:
+        url = str(config.get("server_url") or "").strip()
+        if not url.lower().startswith(("http://", "https://")):
+            raise ConnectorError("Server URL is required for the Custom URL region and must start with http:// or https://")
+        return url.rstrip("/")
     base = REGIONS.get(region)
     if base is None:
-        # Tolerate a raw URL in the region field for forward compatibility.
-        if region.lower().startswith("http"):
-            base = region
-        else:
-            raise ConnectorError(
-                "Unknown region '{0}'. Expected one of: {1}".format(region, ", ".join(sorted(REGIONS))))
+        raise ConnectorError(
+            "Unknown region '{0}'. Expected one of: {1}".format(region, ", ".join(sorted(REGIONS) + [CUSTOM_REGION])))
     return base.rstrip("/")
 
 

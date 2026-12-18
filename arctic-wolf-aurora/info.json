@@ -35,10 +35,26 @@
           "Asia-Pacific North",
           "Asia-Pacific Southeast",
           "South America",
-          "US Gov"
+          "US Gov",
+          "Custom URL"
         ],
-        "description": "Aurora service region. Each region maps to a fixed base URL: North America (protectapi.cylance.com), Europe-Central (protectapi-euc1.cylance.com), Asia-Pacific North (protectapi-apne1.cylance.com), Asia-Pacific Southeast (protectapi-au.cylance.com), South America (protectapi-sae1.cylance.com) and US Gov (protectapi.us.cylance.com).",
-        "tooltip": "Service region of your Aurora tenant."
+        "description": "Aurora service region. Each region maps to a fixed base URL: North America (protectapi.cylance.com), Europe-Central (protectapi-euc1.cylance.com), Asia-Pacific North (protectapi-apne1.cylance.com), Asia-Pacific Southeast (protectapi-au.cylance.com), South America (protectapi-sae1.cylance.com) and US Gov (protectapi.us.cylance.com). Choose Custom URL to point at a proxy or a test double, then enter its Server URL.",
+        "tooltip": "Service region of your Aurora tenant.",
+        "onchange": {
+          "Custom URL": [
+            {
+              "title": "Server URL",
+              "name": "server_url",
+              "type": "text",
+              "required": true,
+              "editable": true,
+              "visible": true,
+              "placeholder": "https://aurora-proxy.example.com",
+              "tooltip": "Base URL of an Aurora-compatible endpoint, for example a corporate proxy or a test double. Real tenants use one of the regions above.",
+              "description": "Base URL used instead of a region, without a trailing path."
+            }
+          ]
+        }
       },
       {
         "title": "Application ID",
