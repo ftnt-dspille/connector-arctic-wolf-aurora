@@ -55,3 +55,7 @@ detectionTime seen as the next `start`.
 
 - Offline: `pytest tests/` with mocked HTTP.
 - Live: `pytest tests/live/`, skipped unless AW_REGION, AW_APP_ID, AW_APP_SECRET, AW_TENANT_ID are set.
+
+## License
+
+[MIT](LICENSE)
